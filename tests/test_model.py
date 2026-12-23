@@ -37,3 +37,10 @@ def test_contract_holds_and_notices_tampering(con):
     assert not any(con.execute(q).fetchone()[0] for q in build.CHECKS.values())
     con.execute("UPDATE dim_estimate SET known_to = known_to + INTERVAL 5 MINUTE WHERE version = 1")
     assert con.execute(build.CHECKS["no gaps or overlaps in what was believed"]).fetchone()[0] == 1
+
+
+def test_a_miss_of_exactly_0_3_counts():
+    """In floating point 6.6 - 6.3 is 0.2999..., which once left these out of "off by 0.3 or more"."""
+    res = json.loads((build.HERE / "results/results.json").read_text())
+    misses = [round(abs(first - now), 2) for _, _, first, now in res["points"]]
+    assert res["first"]["off_by_3"] == pytest.approx(sum(m >= 0.3 for m in misses) / len(misses))

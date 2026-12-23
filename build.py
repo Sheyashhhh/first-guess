@@ -37,10 +37,10 @@ def main():
     res = {"events": con.execute("SELECT count(*) FROM raw_events").fetchone()[0], "versions": con.execute("SELECT count(*) FROM stg_versions").fetchone()[0],
            "tracked": con.execute("SELECT count(DISTINCT event_id) FROM dim_estimate").fetchone()[0], "rows": con.execute("SELECT count(*) FROM dim_estimate").fetchone()[0],
            "settle": q("""SELECT mins, count(b.mag) AS known, count(*) AS events, avg(abs(b.mag - l.mag)) AS mean_error, quantile_cont(abs(b.mag - l.mag), 0.9) AS p90_error,
-                             avg((abs(b.mag - l.mag) >= 0.3)::INT) AS off_by_3, avg(b.mag - l.mag) AS bias
+                             avg((round(abs(b.mag - l.mag), 2) >= 0.3)::INT) AS off_by_3, avg(b.mag - l.mag) AS bias
                           FROM belief b JOIN dim_estimate l ON l.event_id = b.event_id AND l.known_to = TIMESTAMPTZ '9999-12-31' GROUP BY 1 ORDER BY 1"""),
            "first": q("""SELECT count(*) AS n, median(date_diff('second', f.event_at, f.known_from)) / 60 AS median_minutes, avg((f.mag > l.mag)::INT) AS too_big, avg((f.mag < l.mag)::INT) AS too_small,
-                            avg((abs(f.mag - l.mag) >= 0.3)::INT) AS off_by_3 FROM dim_estimate f JOIN dim_estimate l USING (event_id) WHERE f.version = 1 AND l.known_to = TIMESTAMPTZ '9999-12-31'""")[0],
+                            avg((round(abs(f.mag - l.mag), 2) >= 0.3)::INT) AS off_by_3 FROM dim_estimate f JOIN dim_estimate l USING (event_id) WHERE f.version = 1 AND l.known_to = TIMESTAMPTZ '9999-12-31'""")[0],
            "biggest": q("""SELECT l.place, l.event_at::DATE::VARCHAR AS day, f.mag AS first_mag, l.mag AS last_mag, l.version AS versions,
                                   round(date_diff('second', f.event_at, f.known_from) / 60.0) AS first_minutes
                            FROM dim_estimate f JOIN dim_estimate l USING (event_id)
